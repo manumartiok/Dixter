@@ -140,25 +140,39 @@ class DixterSeeder extends Seeder
             'active' => true,
         ]);
 
-        // Productos propios del Área clientes (no son los de la tienda)
+        // Líneas de productos del Área clientes (Figma: Zona privada / Documentación de uso y posventa)
+        ProductoCliente::whereIn('nombre', ['Lavadora de pisos Super Kliner', 'Aspiradora Profesional Super Vac 341-16'])->delete();
         $pdf = $this->pdfDeEjemplo();
-        $documentos = [
-            ['titulo' => 'Guía rápida de puesta en marcha', 'archivo' => $pdf],
-            ['titulo' => 'Manual de operación y mantenimiento', 'archivo' => $pdf],
-            ['titulo' => 'Despiece modelo 6550', 'archivo' => $pdf],
-            ['titulo' => 'Usá tu equipo correctamente: errores a evitar', 'archivo' => $pdf],
+        $lineas = [
+            'Aspiradoras SV Serie 300', 'Aspiradoras SV Serie 400', 'Aspiradoras HEPA – ULPA', 'Aspiradoras SV Classic',
+            'Lavatapizados CK', 'Secador tapizados', 'Lavadora Lustradora de pisos', 'Lavadora automática SK',
+            'Pulidora de pisos de madera', 'Pulidora de pisos duros', 'Turbinas y secadores', 'Pulverizador ULV',
         ];
-        ProductoCliente::updateOrCreate(['nombre' => 'Lavadora de pisos Super Kliner'], [
-            'advertencia' => 'Leer el manual del equipo, transportar sobre las ruedas traseras y usar el producto limpiador recomendado.',
-            'videos' => [],
-            'documentos' => $documentos,
-            'active' => true,
-        ]);
-        ProductoCliente::updateOrCreate(['nombre' => 'Aspiradora Profesional Super Vac 341-16'], [
-            'advertencia' => 'Vaciar el tambor después de cada uso y limpiar el filtro de tela lavable periódicamente.',
-            'videos' => [],
-            'documentos' => array_slice($documentos, 0, 2),
-            'active' => true,
+        foreach ($lineas as $i => $nombre) {
+            ProductoCliente::updateOrCreate(['nombre' => $nombre], ['orden' => $this->orden($i), 'active' => true]);
+        }
+
+        // Videos de ejemplo: solo si ya hay un video subido en el storage (no se versionan)
+        $video = collect(Storage::disk('public')->files('area-clientes/videos'))->first(fn ($f) => str_ends_with($f, '.mp4'));
+        $videos = $video ? [
+            ['titulo' => 'Aspiradora SV Classic', 'archivo' => Storage::url($video), 'miniatura' => '/assets/img/dixter/area-clientes/video-sv-classic.jpg'],
+            ['titulo' => 'Cambio de filtro', 'archivo' => Storage::url($video), 'miniatura' => '/assets/img/dixter/area-clientes/video-cambio-filtro.jpg'],
+        ] : [];
+
+        ProductoCliente::where('nombre', 'Aspiradoras SV Classic')->update([
+            'foto' => '/assets/img/dixter/area-clientes/sv-classic.jpg',
+            'descripcion' => 'Documentación de uso y posventa de aspiradoras de 60, 80 y 200 litros de capacidad, con potencias de 2,5 HP monofásica y 3 HP trifásica.',
+            'modelos' => '2053, 2054, 2073 y 2074',
+            'videos' => json_encode($videos),
+            'documentos' => json_encode([
+                ['titulo' => 'Manual de Operación y Mantenimiento - Classic', 'tipo' => 'Manual de uso', 'archivo' => $pdf],
+                ['titulo' => 'Tips de mantenimiento', 'tipo' => 'Instructivo', 'archivo' => $pdf],
+                ['titulo' => 'Colocación Bolsa de papel', 'tipo' => 'Instructivo', 'archivo' => $pdf],
+                ['titulo' => 'Despiece Modelo 2053-2073', 'tipo' => 'Despiece', 'archivo' => $pdf],
+                ['titulo' => 'Despiece Modelo 2054-2074', 'tipo' => 'Despiece', 'archivo' => $pdf],
+                ['titulo' => 'Kit HEPA - Código 20333', 'tipo' => 'Instructivo', 'archivo' => $pdf],
+                ['titulo' => 'Usá tu equipo correctamente - Errores a evitar', 'tipo' => 'Instructivo', 'archivo' => $pdf],
+            ], JSON_UNESCAPED_UNICODE),
         ]);
 
         Cliente::updateOrCreate(['usuario' => 'marianor'], [
@@ -319,7 +333,6 @@ class DixterSeeder extends Seeder
 
         foreach ($productos as $i => [$codigo, $nombre, $precio, $anterior, $foto, $fichaProducto]) {
             $producto = Producto::updateOrCreate(['codigo' => $codigo], [
-                'categoria_id' => $serie300->id,
                 'orden' => $this->orden($i),
                 'nombre' => $nombre,
                 'precio' => $precio,
@@ -332,6 +345,7 @@ class DixterSeeder extends Seeder
                 'instructivos' => [['titulo' => 'Guía rápida de puesta en marcha', 'archivo' => $pdf]],
                 'active' => true,
             ]);
+            $producto->categorias()->sync([$serie300->id]);
 
             if ($codigo === '2410' && $producto->fotos()->count() === 0) {
                 foreach (range(2, 5) as $n) {
@@ -343,7 +357,8 @@ class DixterSeeder extends Seeder
         // El producto "prueba" del seeder base no tiene foto ni categoría: no se muestra en la web
         Producto::where('codigo', '1ab')->update(['active' => false]);
 
-        Producto::where('codigo', 'SK-550')->update(['categoria_id' => $lavadoras->id, 'iva' => 21, 'foto' => self::IMG . 'familia-lavadoras.png']);
+        Producto::where('codigo', 'SK-550')->update(['iva' => 21, 'foto' => self::IMG . 'familia-lavadoras.png']);
+        Producto::where('codigo', 'SK-550')->first()?->categorias()->sync([$lavadoras->id]);
 
         // Las familias del Home llevan a su categoría del catálogo
         Familia::where('nombre', 'Aspiradoras')->update(['link' => route('productos', ['categoria' => $aspiradoras->id], false)]);

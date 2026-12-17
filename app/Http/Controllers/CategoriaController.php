@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Categoria;
-use App\Models\Producto;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -19,7 +19,7 @@ class CategoriaController extends Controller
             'arbol' => Categoria::arbol(false),
             // Solo pueden ser "padre" las de nivel 1 y 2 (así el árbol no pasa de 3 niveles)
             'padres' => Categoria::opcionesParaSelect(null, Categoria::NIVELES - 1),
-            'conteos' => Producto::selectRaw('categoria_id, count(*) as total')->groupBy('categoria_id')->pluck('total', 'categoria_id'),
+            'conteos' => DB::table('categoria_producto')->selectRaw('categoria_id, count(*) as total')->groupBy('categoria_id')->pluck('total', 'categoria_id'),
         ]);
     }
 
@@ -42,7 +42,7 @@ class CategoriaController extends Controller
     public function destroy($id)
     {
         $categoria = Categoria::findOrFail($id);
-        // Las subcategorías se borran en cascada; los productos quedan sin categoría
+        // Las subcategorías se borran en cascada; los productos solo pierden esas categorías
         $categoria->delete();
 
         return back()->with('success', 'Categoría eliminada.');

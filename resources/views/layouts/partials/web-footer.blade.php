@@ -2,7 +2,7 @@
 @php
     $c = $contacto_contenido;
     $secciones = [
-        [['Productos', $link('productos')], ['Industrias', $link('aplicaciones')], ['Donde comprar', $link('nuestra-red')], ['Soporte técnico', $link('soporte')]],
+        [['Productos', $link('productos')], ['Industrias', $link('aplicaciones')], ['Nuestra red', $link('nuestra-red')], ['Soporte técnico', $link('soporte')]],
         [['Post Venta', $link('post-venta')], ['Nosotros', $link('nosotros')], ['Contacto', $link('contacto')]],
     ];
 @endphp

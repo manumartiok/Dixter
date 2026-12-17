@@ -13,7 +13,6 @@ class Producto extends Model
 
     protected $fillable = [
         'marca_id',
-        'categoria_id',
         'orden',
         'nombre',
         'descripcion',
@@ -44,9 +43,31 @@ class Producto extends Model
         'videos_web' => 'array',
     ];
 
-    public function categoria()
+    public function categorias()
     {
-        return $this->belongsTo(Categoria::class);
+        return $this->belongsToMany(Categoria::class);
+    }
+
+    /**
+     * La que se usa en las migas de pan y en la tabla de modelos:
+     * entre las activas, la más específica del árbol (a igual nivel, por orden y nombre).
+     */
+    /** Aplicaciones en las que es equipo recomendado */
+    public function sectores()
+    {
+        return $this->belongsToMany(Sectore::class, 'producto_sectore');
+    }
+
+    public function categoriaPrincipal(): ?Categoria
+    {
+        return $this->categorias
+            ->where('active', true)
+            ->sortBy([
+                fn ($a, $b) => $b->nivel() <=> $a->nivel(),
+                ['orden', 'asc'],
+                ['nombre', 'asc'],
+            ])
+            ->first();
     }
 
     public function marca()

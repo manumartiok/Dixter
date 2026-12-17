@@ -1,16 +1,5 @@
-{{-- Catálogo: categoría, precios, IVA, descripción y material público del detalle --}}
-@php $categorias = \App\Models\Categoria::opcionesParaSelect(); @endphp
-
-<div class="mb-4">
-    <label class="block text-gray-700 font-medium mb-2">Categoría</label>
-    <select name="categoria_id" class="w-full border border-gray-300 rounded px-4 py-2">
-        <option value="">-- Sin categoría --</option>
-        @foreach ($categorias as $id => $nombre)
-            <option value="{{ $id }}" @selected(old('categoria_id', $producto->categoria_id ?? null) == $id)>{{ $nombre }}</option>
-        @endforeach
-    </select>
-    <p class="text-sm text-gray-500 mt-1">Elegí la categoría más específica (ej. Profesional Serie 300). Las categorías se editan en <a class="text-blue-600 hover:underline" href="{{ route('adm.categorias') }}">Productos › Categorías</a>.</p>
-</div>
+{{-- Catálogo: categorías, precios, IVA, descripción y material público del detalle --}}
+@include('content.admin.partials.producto-categorias')
 
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
     <div class="mb-4">

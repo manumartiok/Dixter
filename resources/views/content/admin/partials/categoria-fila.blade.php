@@ -34,7 +34,7 @@
         <button type="button" onclick="editarCategoria({{ $categoria->id }})" class="text-blue-600 hover:underline font-bold">Editar</button>
         <span>|</span>
         <form method="POST" action="{{ route('adm.categorias-destroy', $categoria->id) }}" class="inline"
-              onsubmit="return confirm('¿Eliminar «{{ $categoria->nombre }}» y sus subcategorías? Los productos quedan sin categoría.')">
+              onsubmit="return confirm('¿Eliminar «{{ $categoria->nombre }}» y sus subcategorías? Los productos dejan de estar en ellas.')">
             @csrf
             <button class="text-red-600 hover:underline font-bold">Borrar</button>
         </form>

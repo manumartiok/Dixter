@@ -12,7 +12,7 @@
 
     <div class="mt-[50px] grid grid-cols-1 gap-[24px] sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-[32px]">
         @foreach ($sectores as $sector)
-            <a href="{{ $sector->link ?: route('productos') }}"
+            <a href="{{ $sector->urlEquiposRecomendados() }}"
                class="group flex min-h-[317px] flex-col rounded-[4px] border border-linea bg-white px-[20px] py-[32px] transition hover:shadow-[0_0_10px_rgba(0,0,0,0.12)]">
                 @if ($sector->icono)
                     <img src="{{ $sector->icono }}" alt="" width="30" height="30" class="size-[30px]">

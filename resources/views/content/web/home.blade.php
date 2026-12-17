@@ -6,7 +6,7 @@
     $home = App\Models\Home::first() ?? new App\Models\Home();
     $banner = App\Models\HomeBanner::where('active', true)->orderBy('orden')->first();
     $familias = App\Models\Familia::where('active', true)->where('destacado', true)->orderBy('orden')->take(4)->get();
-    $sectores = App\Models\Sectore::where('active', true)->where('destacado', true)->orderBy('orden')->get();
+    $sectores = App\Models\Sectore::where('active', true)->where('destacado', true)->withCount(['productos as productos_activos_count' => fn ($q) => $q->where('active', true)])->orderBy('orden')->get();
     $nosotros = App\Models\Nosotro::first();
     $beneficios = $home->beneficios ?? [];
     $link = fn (string $ruta) => Route::has($ruta) ? route($ruta) : '#';
@@ -29,7 +29,7 @@
     <div class="relative mx-auto flex h-full max-w-[1366px] flex-col justify-center px-4 pt-[40px] md:justify-start md:px-[71px] md:pt-[279px]">
         <h1 class="max-w-[746px] text-[40px] leading-[1.2] md:text-[58px]">{{ $banner?->titulo ?: 'Equipos para profesionales.' }}</h1>
         @if ($banner?->texto)
-            <p class="mt-[20px] max-w-[548px] text-[16px] leading-[1.5]">{{ $banner->texto }}</p>
+            <p class="mt-[20px] max-w-[548px] text-[16px] leading-[1.5]">{!! $banner->texto !!}</p>
         @endif
         <div class="mt-[56px] flex flex-wrap gap-[24px]">
             <a href="{{ $link('productos') }}" class="flex w-[184px] items-center justify-center rounded-[4px] bg-marca p-[10px] text-[16px] leading-[1.5] text-white transition hover:bg-[#a8231d]">Ver soluciones</a>
@@ -154,7 +154,7 @@
     <div class="mx-auto mt-[24px] max-w-[1366px] md:mt-[34px]">
         <div class="flex snap-x scroll-pl-4 gap-[24px] overflow-x-auto px-4 pb-4 md:scroll-pl-[70px] md:px-[70px]">
             @foreach ($sectores as $sector)
-                <a href="{{ $sector->link ?: $link('aplicaciones') }}"
+                <a href="{{ $sector->urlEquiposRecomendados() }}"
                    class="group flex h-[317px] w-[288px] shrink-0 snap-start flex-col rounded-[4px] border border-linea bg-white px-[21px] pb-[35px] pt-[49px] transition hover:shadow-[0_0_10px_rgba(0,0,0,0.12)]">
                     @if ($sector->icono)
                         <img src="{{ $sector->icono }}" alt="" width="30" height="30" class="size-[30px]">

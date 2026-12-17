@@ -70,3 +70,4 @@ Route::get('/admin/producto-cliente/editor/{id}', [\App\Http\Controllers\Product
 Route::post('/admin/producto-cliente/update/{id}', [\App\Http\Controllers\ProductoClienteController::class, 'update'])->name('adm.producto-cliente-update');
 Route::get('/admin/producto-cliente/destroy/{id}', [\App\Http\Controllers\ProductoClienteController::class, 'destroy'])->name('adm.producto-cliente-destroy');
 Route::get('/admin/producto-cliente/switch/{id}', [\App\Http\Controllers\ProductoClienteController::class, 'switch'])->name('adm.producto-cliente-switch');
+Route::post('/admin/producto-cliente/reordenar', [\App\Http\Controllers\ProductoClienteController::class, 'reordenar'])->name('adm.producto-cliente-reordenar');

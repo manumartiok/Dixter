@@ -1,6 +1,6 @@
 @extends('layouts.web')
 
-@section('title', ($categoria?->nombre ? $categoria->nombre . ' · ' : '') . 'Productos · Dixter')
+@section('title', ($aplicacion ? 'Equipos recomendados para ' . $aplicacion->nombre . ' · ' : '') . ($categoria?->nombre ? $categoria->nombre . ' · ' : '') . 'Productos · Dixter')
 
 @php
     $fmt = fn ($n) => '$ ' . number_format((int) $n, 0, ',', '.');
@@ -12,7 +12,9 @@
     {{-- Migas --}}
     <p class="pt-[24px] text-[12px] leading-[1.5]">
         <a href="{{ route('home') }}" class="font-bold">Inicio</a> &gt;
-        @if ($categoria)
+        @if ($aplicacion)
+            <a href="{{ route('aplicaciones') }}" class="font-bold">Aplicaciones</a> &gt; {{ $aplicacion->nombre }}
+        @elseif ($categoria)
             <a href="{{ route('productos') }}" class="font-bold">Productos</a>
             @foreach ($categoria->ancestros() as $i => $miga)
                 &gt; @if ($loop->last){{ $miga->nombre }}@else<a href="{{ $urlCategoria($miga) }}" class="font-bold">{{ $miga->nombre }}</a>@endif
@@ -83,10 +85,11 @@
                     @endphp
                     <form method="GET" action="{{ route('productos') }}" id="filtro-precio" class="flex flex-col gap-[20px] rounded-[6px] border border-linea px-[16px] pb-[16px] pt-[12px]">
                         @if ($categoria)<input type="hidden" name="categoria" value="{{ $categoria->id }}">@endif
+                        @if ($aplicacion)<input type="hidden" name="aplicacion" value="{{ $aplicacion->id }}">@endif
                         <div class="flex items-center justify-between">
                             <p class="text-[20px] font-light">Precio</p>
                             @if ($min !== null || $max !== null)
-                                <a href="{{ route('productos', array_filter(['categoria' => $categoria?->id])) }}" class="text-[12px] text-marca underline">Limpiar</a>
+                                <a href="{{ route('productos', array_filter(['categoria' => $categoria?->id, 'aplicacion' => $aplicacion?->id])) }}" class="text-[12px] text-marca underline">Limpiar</a>
                             @endif
                         </div>
 
@@ -115,7 +118,16 @@
 
         {{-- ===== Productos ===== --}}
         <section aria-label="Productos">
-            @if ($categoria)
+            @if ($aplicacion)
+                {{-- Equipos recomendados de una aplicación --}}
+                <div class="mb-[24px] flex flex-wrap items-end justify-between gap-[12px] border-b border-linea pb-[16px]">
+                    <div>
+                        <p class="text-[14px] font-bold uppercase leading-[1.5] text-marca">Equipos recomendados</p>
+                        <h1 class="text-[28px] font-semibold leading-[1.2] md:text-[32px]">{{ $aplicacion->t('nombre') }}</h1>
+                    </div>
+                    <a href="{{ route('productos') }}" class="text-[14px] font-semibold text-marca underline">Ver todos los productos</a>
+                </div>
+            @elseif ($categoria)
                 <h1 class="sr-only">{{ $categoria->nombre }}</h1>
             @else
                 <h1 class="sr-only">Productos</h1>

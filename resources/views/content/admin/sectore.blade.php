@@ -27,7 +27,7 @@
                         <th class="px-4 py-3 text-center">Ícono</th>
                         <th class="px-4 py-3 text-left">Nombre</th>
                         <th class="px-4 py-3 text-left">Descripción</th>
-                        <th class="px-4 py-3 text-left">Link</th>
+                        <th class="px-4 py-3 text-center">Equipos recomendados</th>
                         <th class="px-4 py-3 text-center">Destacado (Home)</th>
                         <th class="px-4 py-3 text-center">Activo</th>
                         <th class="px-4 py-3 text-center">Acciones</th>
@@ -51,8 +51,8 @@
                             <td class="px-4 py-3 text-left">
                                 {{ $item->descripcion }}
                             </td>
-                            <td class="px-4 py-3 text-left">
-                                {{ $item->link }}
+                            <td class="px-4 py-3 text-center">
+                                {{ $item->productos_count }}
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <a href="{{ route('adm.sectore-destacar', $item->id) }}"

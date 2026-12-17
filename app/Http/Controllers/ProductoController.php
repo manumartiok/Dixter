@@ -67,11 +67,12 @@ class ProductoController extends Controller
             'archivo' => 'nullable|file|max:5120',
             'codigo' => 'nullable|string|max:255',
             'precio' => 'nullable|numeric',
+            'categorias' => 'nullable|array',
+            'categorias.*' => 'integer|exists:categorias,id',
         ]);
 
         $producto = new Producto();
 
-        $producto->categoria_id = $request->categoria_id ?: null;
         $producto->orden = $request->orden;
         $producto->codigo = $request->codigo;
         $producto->nombre = $request->nombre;
@@ -98,6 +99,8 @@ class ProductoController extends Controller
         $producto->active = $request->has('active') ? (bool)$request->active : true;
 
         $producto->save();
+        $producto->categorias()->sync($request->input('categorias', []));
+
         return redirect()->route('adm.producto-editor', $producto->id)
             ->with('success', 'Producto creado correctamente. Ahora puedes agregar fotos.');
     }
@@ -136,7 +139,8 @@ class ProductoController extends Controller
             'precio' => 'nullable|numeric',
             'precio_anterior' => 'nullable|numeric|min:0',
             'iva' => ['required', \Illuminate\Validation\Rule::in(Producto::IVAS)],
-            'categoria_id' => 'nullable|exists:categorias,id',
+            'categorias' => 'nullable|array',
+            'categorias.*' => 'integer|exists:categorias,id',
             'descripcion' => 'nullable|string',
             'instructivos.*.archivo' => 'nullable|file|max:10240',
             'videos_web.*.archivo' => 'nullable|file|mimetypes:video/mp4,video/webm,video/quicktime|max:204800',
@@ -147,7 +151,6 @@ class ProductoController extends Controller
 
         $producto = Producto::find($request->producto_id) ?? new Producto();
 
-        $producto->categoria_id = $request->categoria_id;
         $producto->orden = $request->orden;
         $producto->codigo = $request->codigo;
         $producto->nombre = $request->nombre;
@@ -202,6 +205,8 @@ class ProductoController extends Controller
         $producto->active = $request->has('active') ? (bool)$request->active : $producto->active;
 
         $producto->save();
+        // sin ninguna casilla marcada no llega el campo: el producto queda sin categorías
+        $producto->categorias()->sync($request->input('categorias', []));
 
         return redirect()->route('adm.producto')
             ->with('success', 'Producto actualizado correctamente.');

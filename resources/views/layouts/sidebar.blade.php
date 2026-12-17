@@ -100,7 +100,7 @@
         </button>
         <ul class="submenu hidden pl-8 mt-1 space-y-1">
           <li><a href="{{route('adm.clientes')}}" class="block py-1 px-2 hover:bg-gray-600 rounded">Clientes</a></li>
-          <li><a href="{{route('adm.producto-cliente')}}" class="block py-1 px-2 hover:bg-gray-600 rounded">Productos</a></li>
+          <li><a href="{{route('adm.producto-cliente')}}" class="block py-1 px-2 hover:bg-gray-600 rounded">Líneas de productos</a></li>
         </ul>
       </li>
       <li class="group">

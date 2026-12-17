@@ -2,7 +2,7 @@
     Header del sitio (Figma: HEADER). Variantes:
     - default:      fondo blanco y borde inferior.
     - transparente: sobre el hero del home, degradé negro y textos blancos.
-    - clientes:     Área clientes, solo "Mis productos" + botón con el nombre del cliente.
+    - clientes:     Área clientes, solo "Documentación" + botón con el nombre del cliente.
 --}}
 @php
     $transparente = $header === 'transparente';
@@ -37,7 +37,7 @@
         @if ($header === 'clientes')
             {{-- Header del Área clientes --}}
             <nav class="ml-auto flex items-center gap-6 md:gap-[34px]">
-                <a href="{{ route('cliente.productos') }}" class="text-[12px] font-bold uppercase leading-[1.5] text-black">Mis productos</a>
+                <a href="{{ route('cliente.productos') }}" class="text-[12px] font-bold uppercase leading-[1.5] text-black">Documentación</a>
 
                 <div class="relative" id="menu-cliente">
                     <button type="button" id="btn-menu-cliente" aria-haspopup="true" aria-expanded="false"

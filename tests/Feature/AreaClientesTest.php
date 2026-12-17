@@ -45,12 +45,11 @@ class AreaClientesTest extends TestCase
 
         $this->get(route('cliente.productos'))
             ->assertOk()
-            ->assertSee('Mis productos')
+            ->assertSee('Documentación de uso y posventa')
             ->assertSee('Mariano R.')
-            ->assertSee('Lavadora de pisos Super Kliner')
-            ->assertSee('Manuales y documentos')
-            ->assertSee('Advertencia.')
-            ->assertSee('Vaciar el tambor después de cada uso')
+            ->assertSee('Aspiradoras SV Classic')
+            ->assertSee('Buscar línea o modelo')
+            ->assertDontSee('Advertencia.')
             ->assertDontSee('Repuestos y accesorios')
             ->assertDontSee('Comprar repuestos');
     }
@@ -87,7 +86,7 @@ class AreaClientesTest extends TestCase
 
         foreach ([Cliente::firstWhere('usuario', 'marianor'), $otro] as $cliente) {
             $this->actingAs($cliente, 'cliente')->get(route('cliente.productos'))->assertOk()
-                ->assertSee('Hidrolavadora nueva')->assertSee('Lavadora de pisos Super Kliner')->assertDontSee('Producto oculto');
+                ->assertSee('Hidrolavadora nueva')->assertSee('Aspiradoras SV Classic')->assertDontSee('Producto oculto');
             $this->actingAs($cliente, 'cliente')->get(route('cliente.productos', $nuevo->id))->assertOk();
             $this->actingAs($cliente, 'cliente')->get(route('cliente.productos', $oculto->id))->assertNotFound();
         }
@@ -173,6 +172,142 @@ class AreaClientesTest extends TestCase
         // Borrarlo lo saca del Área clientes
         $this->actingAs($admin)->get(route('adm.producto-cliente-destroy', $equipo->id))->assertRedirect(route('adm.producto-cliente'));
         $this->actingAs($cliente, 'cliente')->get(route('cliente.productos', $equipo->id))->assertNotFound();
+    }
+
+    public function test_linea_muestra_foto_descripcion_modelos_y_descargables_con_tipo(): void
+    {
+        $cliente = Cliente::firstWhere('usuario', 'marianor');
+        $classic = ProductoCliente::firstWhere('nombre', 'Aspiradoras SV Classic');
+
+        $this->actingAs($cliente, 'cliente')->get(route('cliente.productos', $classic->id))->assertOk()
+            ->assertSee('/assets/img/dixter/area-clientes/sv-classic.jpg', false)
+            ->assertSee('Documentación de uso y posventa de aspiradoras de 60, 80 y 200 litros')
+            ->assertSee('2053, 2054, 2073 y 2074')
+            ->assertSee('Descargables')
+            ->assertSee('Despiece Modelo 2053-2073')
+            ->assertSee('Manual de uso')
+            ->assertSee('aria-current="page"', false)
+            // el buscador filtra por nombre y modelos (sin acentos)
+            ->assertSee('data-linea="aspiradoras sv classic 2053, 2054, 2073 y 2074"', false);
+    }
+
+    public function test_las_lineas_salen_en_el_orden_del_admin(): void
+    {
+        $cliente = Cliente::firstWhere('usuario', 'marianor');
+
+        $this->actingAs($cliente, 'cliente')->get(route('cliente.productos'))->assertOk()
+            ->assertSeeInOrder(['Aspiradoras SV Serie 300', 'Aspiradoras SV Serie 400', 'Aspiradoras SV Classic', 'Pulverizador ULV']);
+
+        // El admin reordena arrastrando: Pulverizador ULV pasa primero
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('secreto'), 'active' => true]);
+        $ulv = ProductoCliente::firstWhere('nombre', 'Pulverizador ULV');
+        $this->actingAs($admin)->post(route('adm.producto-cliente-reordenar'), ['orden' => [['id' => $ulv->id, 'orden' => '0A']]])->assertOk();
+
+        $this->actingAs($cliente, 'cliente')->get(route('cliente.productos'))->assertOk()
+            ->assertSeeInOrder(['Pulverizador ULV', 'Aspiradoras SV Serie 300']);
+    }
+
+    public function test_admin_carga_foto_modelos_miniatura_y_tipo_de_documento(): void
+    {
+        Storage::fake('public');
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('secreto'), 'active' => true]);
+
+        $this->actingAs($admin)->post(route('adm.producto-cliente-store'), [
+            'orden' => 'ZZ',
+            'nombre' => 'Hidrolavadoras HX',
+            'foto' => UploadedFile::fake()->image('hx.jpg', 600, 600),
+            'descripcion' => 'Documentación de hidrolavadoras.',
+            'modelos' => '300 y 400',
+            'videos' => [['titulo' => 'Uso', 'archivo' => UploadedFile::fake()->create('uso.mp4', 500, 'video/mp4'), 'miniatura' => UploadedFile::fake()->image('mini.jpg')]],
+            'documentos' => [['titulo' => 'Manual HX', 'tipo' => 'Manual de uso', 'archivo' => UploadedFile::fake()->create('m.pdf', 50, 'application/pdf')]],
+        ])->assertRedirect(route('adm.producto-cliente'));
+
+        $hx = ProductoCliente::firstWhere('nombre', 'Hidrolavadoras HX');
+        $this->assertSame(['ZZ', '300 y 400', 'Documentación de hidrolavadoras.'], [$hx->orden, $hx->modelos, $hx->descripcion]);
+        $this->assertNotEmpty($hx->foto);
+        $this->assertNotEmpty($hx->videosCargados()[0]['miniatura']);
+        $this->assertSame('Manual de uso', $hx->documentosCargados()[0]['tipo']);
+
+        $this->actingAs($admin)->get(route('adm.producto-cliente'))->assertOk()->assertSee('Hidrolavadoras HX');
+        $this->actingAs($admin)->get(route('adm.producto-cliente-editor', $hx->id))->assertOk()->assertSee('300 y 400');
+
+        $this->actingAs(Cliente::firstWhere('usuario', 'marianor'), 'cliente')->get(route('cliente.productos', $hx->id))->assertOk()
+            ->assertSee($hx->foto, false)
+            ->assertSee($hx->videosCargados()[0]['miniatura'], false)
+            ->assertSee('Manual HX');
+    }
+
+    public function test_video_con_link_de_youtube_se_ve_embebido_y_no_admite_archivo(): void
+    {
+        Storage::fake('public');
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('secreto'), 'active' => true]);
+
+        // El formulario ofrece elegir entre archivo y YouTube
+        $this->actingAs($admin)->get(route('adm.producto-cliente-creador'))->assertOk()
+            ->assertSee('Link de YouTube')->assertSee('value="youtube"', false);
+
+        // Link de YouTube + archivo en la misma fila: no se permite
+        $this->actingAs($admin)->post(route('adm.producto-cliente-store'), [
+            'nombre' => 'Línea con YouTube',
+            'videos' => [['titulo' => 'Uso', 'fuente' => 'youtube', 'youtube' => 'https://youtu.be/dQw4w9WgXcQ',
+                'archivo' => UploadedFile::fake()->create('uso.mp4', 100, 'video/mp4')]],
+        ])->assertSessionHasErrors('videos.0.archivo');
+
+        // Link que no es de YouTube
+        $this->actingAs($admin)->post(route('adm.producto-cliente-store'), [
+            'nombre' => 'Línea con YouTube',
+            'videos' => [['titulo' => 'Uso', 'fuente' => 'youtube', 'youtube' => 'https://vimeo.com/123']],
+        ])->assertSessionHasErrors('videos.0.youtube');
+
+        // Link válido, con miniatura propia en uno y sin miniatura en el otro
+        $this->actingAs($admin)->post(route('adm.producto-cliente-store'), [
+            'nombre' => 'Línea con YouTube',
+            'videos' => [
+                ['titulo' => 'Puesta en marcha', 'fuente' => 'youtube', 'youtube' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5s'],
+                ['titulo' => 'Cambio de filtro', 'fuente' => 'youtube', 'youtube' => 'https://youtube.com/shorts/abcdefghijk', 'miniatura' => UploadedFile::fake()->image('mini.jpg')],
+            ],
+        ])->assertRedirect(route('adm.producto-cliente'));
+
+        $linea = ProductoCliente::firstWhere('nombre', 'Línea con YouTube');
+        $videos = $linea->videosCargados();
+        $this->assertSame(['dQw4w9WgXcQ', 'abcdefghijk'], array_column($videos, 'youtube_id'));
+        $this->assertNull($videos[0]['archivo']);
+        $this->assertNotEmpty($videos[1]['miniatura']);
+
+        // En la web se reproduce embebido (no es un link a YouTube)
+        $this->actingAs(Cliente::firstWhere('usuario', 'marianor'), 'cliente')->get(route('cliente.productos', $linea->id))->assertOk()
+            ->assertSee('data-youtube="dQw4w9WgXcQ"', false)
+            ->assertSee('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg', false)
+            ->assertSee($videos[1]['miniatura'], false)
+            ->assertSee('youtube-nocookie.com/embed/', false)
+            ->assertDontSee('href="https://www.youtube.com/watch', false);
+    }
+
+    public function test_pasar_un_video_de_archivo_a_youtube_borra_el_archivo(): void
+    {
+        Storage::fake('public');
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('secreto'), 'active' => true]);
+
+        $this->actingAs($admin)->post(route('adm.producto-cliente-store'), [
+            'nombre' => 'Línea mixta',
+            'videos' => [['titulo' => 'Uso', 'fuente' => 'archivo', 'archivo' => UploadedFile::fake()->create('uso.mp4', 100, 'video/mp4')]],
+        ]);
+        $linea = ProductoCliente::firstWhere('nombre', 'Línea mixta');
+        $archivo = $linea->videosCargados()[0]['archivo'];
+        $ruta = str_replace('/storage/', '', parse_url($archivo, PHP_URL_PATH));
+        Storage::disk('public')->assertExists($ruta);
+
+        // El editor la muestra como archivo; al elegir YouTube el campo del archivo no se envía
+        $this->actingAs($admin)->get(route('adm.producto-cliente-editor', $linea->id))->assertOk()->assertSee($archivo, false);
+
+        $this->actingAs($admin)->post(route('adm.producto-cliente-update', $linea->id), [
+            'nombre' => 'Línea mixta',
+            'videos' => [['titulo' => 'Uso', 'fuente' => 'youtube', 'youtube' => 'https://youtu.be/dQw4w9WgXcQ']],
+        ])->assertRedirect(route('adm.producto-cliente'));
+
+        $video = $linea->fresh()->videos[0];
+        $this->assertSame(['youtube', null, 'https://youtu.be/dQw4w9WgXcQ'], [$video['fuente'], $video['archivo'], $video['youtube']]);
+        Storage::disk('public')->assertMissing($ruta);
     }
 
     public function test_cliente_inicia_sesion_con_su_nombre(): void

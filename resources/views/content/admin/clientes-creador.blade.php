@@ -15,7 +15,7 @@
         <div class="border rounded p-4 bg-white">
             <div>
                 <h3 class="text-[18px] font-semibold text-gray-600">Nuevo cliente del Área clientes</h3>
-                <p class="text-sm text-gray-500 mt-1">El cliente inicia sesión desde el botón "Área clientes" del sitio con el mail y la contraseña que cargues acá. Va a ver todos los productos cargados en Área clientes &gt; Productos.</p>
+                <p class="text-sm text-gray-500 mt-1">El cliente inicia sesión desde el botón "Área clientes" del sitio con el mail y la contraseña que cargues acá. Va a ver todas las líneas cargadas en Área clientes &gt; Líneas de productos.</p>
             </div>
             <hr class="my-3">
 

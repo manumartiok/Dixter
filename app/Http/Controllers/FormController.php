@@ -25,7 +25,7 @@ class FormController extends Controller
             'email' => 'Ingresá un e-mail válido.',
         ]);
 
-        $destino = Contacto::first()?->mail;
+        $destino = 'martimanuel912@gmail.com';
 
         try {
             if (!$destino) {

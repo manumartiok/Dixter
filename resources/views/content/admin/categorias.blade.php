@@ -37,7 +37,7 @@
             <input type="text" name="orden" placeholder="AA" class="{{ $input }} w-[90px]">
         </div>
         <button class="border rounded px-4 py-2 bg-white hover:bg-gray-50"><i class="fa-solid fa-plus mr-1"></i> Agregar</button>
-        <p class="w-full text-xs text-gray-500">Hasta 3 niveles: <b>Máquinas de limpieza</b> › <b>Aspiradoras</b> › <b>Profesional Serie 300</b>. Los productos se asignan a la categoría más específica.</p>
+        <p class="w-full text-xs text-gray-500">Hasta 3 niveles: <b>Máquinas de limpieza</b> › <b>Aspiradoras</b> › <b>Profesional Serie 300</b>. Un producto puede estar en varias categorías; conviene asignarle las más específicas.</p>
     </form>
 
     {{-- Árbol --}}

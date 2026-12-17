@@ -12,7 +12,7 @@ class SectoreController extends Controller
 
     public function index()
     {
-        $items = Sectore::orderBy('orden')->get();
+        $items = Sectore::withCount('productos')->orderBy('orden')->get();
 
         return view('content.admin.sectore', [
             'items' => $items,
@@ -33,6 +33,7 @@ class SectoreController extends Controller
         $item = new Sectore();
         $this->completar($item, $request);
         $item->save();
+        $item->productos()->sync($request->input('productos', []));
 
         return redirect()->route('adm.sectore')
             ->with('success', 'Registro creado correctamente.');
@@ -52,6 +53,7 @@ class SectoreController extends Controller
         $item = Sectore::findOrFail($id);
         $this->completar($item, $request);
         $item->save();
+        $item->productos()->sync($request->input('productos', []));
 
         return redirect()->route('adm.sectore')
             ->with('success', 'Registro actualizado correctamente.');
@@ -101,6 +103,8 @@ class SectoreController extends Controller
     {
         $request->validate([
             'icono' => 'nullable|image|max:2048',
+            'productos' => 'nullable|array',
+            'productos.*' => 'integer|exists:productos,id',
         ]);
     }
 
@@ -110,7 +114,6 @@ class SectoreController extends Controller
         $item->icono = $this->procesarArchivo($request, 'icono', $item->icono, 'sectores');
         $item->nombre = $request->input('nombre');
         $item->descripcion = $request->input('descripcion');
-        $item->link = $request->input('link');
         $item->destacado = $request->boolean('destacado');
     }
 }

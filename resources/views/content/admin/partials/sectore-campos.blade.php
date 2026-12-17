@@ -41,9 +41,48 @@
     </label>
 </div>
 
-{{-- Link --}}
-<div class="mb-4">
-    <label class="block text-gray-700 font-medium mb-2">Link de "Ver equipos recomendados" (opcional)</label>
-    <input type="text" name="link" value="{{ old('link', $item->link) }}"
-           class="w-full border border-gray-300 rounded px-4 py-2">
+{{-- Equipos recomendados: productos de cualquier familia --}}
+@php
+    $elegidos = array_map('intval', old('productos', $item->exists ? $item->productos()->pluck('productos.id')->all() : []));
+    $todos = \App\Models\Producto::with('categorias')->orderBy('nombre')->get()
+        ->sortBy(fn ($p) => in_array($p->id, $elegidos) ? 0 : 1, SORT_REGULAR, false); // los elegidos primero
+@endphp
+<div class="mb-4" id="equipos-recomendados">
+    <label class="block text-gray-700 font-medium mb-1">Equipos recomendados</label>
+    <p class="text-sm text-gray-500 mb-2">
+        Elegí los productos, de cualquier familia, que se muestran al tocar "Ver equipos recomendados".
+        Si no elegís ninguno, el botón lleva a todos los productos.
+        <b><span data-contador>{{ count($elegidos) }}</span> seleccionados.</b>
+    </p>
+    <input type="search" placeholder="Buscar producto o familia..." data-buscar-equipos autocomplete="off"
+           class="w-full border border-gray-300 rounded px-4 py-2 mb-2">
+    <div class="max-h-[360px] overflow-y-auto rounded border border-gray-300 divide-y bg-white">
+        @forelse ($todos as $producto)
+            @php $familia = $producto->categoriaPrincipal()?->nombre; @endphp
+            <label class="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-gray-50"
+                   data-equipo="{{ \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($producto->nombre . ' ' . $familia)) }}">
+                <input type="checkbox" name="productos[]" value="{{ $producto->id }}" @checked(in_array($producto->id, $elegidos))>
+                <span>{{ $producto->nombre }}</span>
+                <span class="ml-auto text-xs text-gray-500 text-right">
+                    {{ $familia }}@if (!$producto->active) <span class="text-red-500">· inactivo</span>@endif
+                </span>
+            </label>
+        @empty
+            <p class="px-3 py-2 text-sm text-gray-500">Todavía no hay productos cargados.</p>
+        @endforelse
+    </div>
 </div>
+
+<script>
+    (function () {
+        const caja = document.getElementById('equipos-recomendados');
+        const normalizar = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+        caja.querySelector('[data-buscar-equipos]').addEventListener('input', (e) => {
+            const q = normalizar(e.target.value);
+            caja.querySelectorAll('[data-equipo]').forEach((fila) => fila.classList.toggle('hidden', !!q && !fila.dataset.equipo.includes(q)));
+        });
+        caja.addEventListener('change', () => {
+            caja.querySelector('[data-contador]').textContent = caja.querySelectorAll('input[name="productos[]"]:checked').length;
+        });
+    })();
+</script>

@@ -125,19 +125,40 @@ class InstitucionalTest extends TestCase
             && $m->hasReplyTo('juan@example.com'));
     }
 
-    public function test_sugerencias_valida_opciones(): void
+    public function test_registro_de_producto_sin_empresa(): void
     {
         Mail::fake();
 
-        $this->post(route('post-venta.sugerencias.enviar'), ['nombre' => 'Ana', 'apellido' => 'Gómez', 'donde' => 'Cualquiera'])
-            ->assertSessionHasErrors(['donde', 'calificacion', 'motivo', 'medio']);
+        $this->get(route('post-venta.registro'))->assertOk()->assertDontSee('Empresa*')->assertSee('Rubro*');
+
+        // El navegador manda el campo vacío
+        $this->post(route('post-venta.registro.enviar'), [
+            'modelo' => 'Serie 300', 'numero_serie' => 'AB123', 'email' => 'juan@example.com', 'nombre' => 'Juan',
+            'apellido' => 'Perez', 'empresa' => '', 'rubro' => 'Alimenticia',
+        ])->assertSessionHasNoErrors()->assertSessionHas('ok_formulario');
+
+        Mail::assertSent(FormularioMail::class, fn ($m) => $m->campos['Empresa'] === '' && $m->render() !== '');
+    }
+
+    public function test_sugerencias_con_los_campos_del_figma(): void
+    {
+        Mail::fake();
+
+        $this->get(route('post-venta.sugerencias'))->assertOk()
+            ->assertSee('¿Qué equipo ha adquirido?*')->assertSee('Nombre del equipo')->assertDontSee('¿Dónde realizó su compra?');
+
+        $this->post(route('post-venta.sugerencias.enviar'), ['nombre' => 'Ana', 'apellido' => 'Gómez', 'email' => 'no-es-mail'])
+            ->assertSessionHasErrors(['email', 'equipo', 'comentario']);
         Mail::assertNothingSent();
 
         $this->post(route('post-venta.sugerencias.enviar'), [
-            'nombre' => 'Ana', 'apellido' => 'Gómez', 'donde' => 'Distribuidor', 'calificacion' => 'Excelente',
-            'motivo' => 'Precio', 'medio' => 'Redes sociales', 'recomendaria' => 'Sí', 'comentario' => 'Muy buena atención',
+            'nombre' => 'Ana', 'apellido' => 'Gómez', 'email' => 'ana@example.com', 'empresa' => 'Limpiezas SA',
+            'celular' => '11 1234 5678', 'equipo' => 'Super Vac 341-16', 'comentario' => 'Muy buena atención',
         ])->assertSessionHas('ok_formulario');
-        Mail::assertSent(FormularioMail::class, fn ($m) => $m->asunto === 'Buzón de sugerencias');
+        Mail::assertSent(FormularioMail::class, fn ($m) => $m->asunto === 'Buzón de sugerencias'
+            && $m->hasReplyTo('ana@example.com')
+            && $m->campos['Equipo adquirido'] === 'Super Vac 341-16'
+            && $m->campos['Empresa'] === 'Limpiezas SA');
     }
 
     public function test_arrepentimiento_adjunta_el_archivo(): void
@@ -211,5 +232,79 @@ class InstitucionalTest extends TestCase
 
         $this->actingAs($admin)->post(route('adm.distribuidore-store'), ['nombre' => 'X', 'lineas' => ['inventada']])
             ->assertSessionHasErrors('lineas.0');
+    }
+
+    public function test_tarjetas_de_post_venta_con_texto_y_orden_editables(): void
+    {
+        // Sin cambios: los textos y el orden del Figma
+        $this->get(route('post-venta'))->assertOk()
+            ->assertSeeInOrder(['Registrá tu producto', 'Área de clientes', 'Buzón de sugerencias', 'Arrepentimiento de compra']);
+
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('x'), 'active' => true]);
+        $this->actingAs($admin)->get(route('adm.postventa'))->assertOk()
+            ->assertSee('name="tarjetas[registro][titulo]"', false)->assertSee('Lleva a:');
+
+        // Arrepentimiento primero, con otro texto; el registro conserva el original (campos vacíos)
+        $this->actingAs($admin)->post(route('adm.postventa-update'), [
+            'etiqueta' => 'Post Venta', 'titulo' => 'Estamos con vos después de la compra.',
+            'tarjetas' => [
+                'arrepentimiento' => ['orden' => 0, 'titulo' => 'Devoluciones', 'texto' => 'Pedí la baja de tu compra.', 'boton' => 'Pedir baja'],
+                'registro' => ['orden' => 1, 'titulo' => '', 'texto' => '', 'boton' => ''],
+                'sugerencias' => ['orden' => 2, 'titulo' => 'Tu opinión', 'texto' => 'Contanos.', 'boton' => 'Opinar'],
+                'clientes' => ['orden' => 3, 'titulo' => 'Clientes', 'texto' => 'Manuales y videos.', 'boton' => 'Entrar'],
+            ],
+        ])->assertRedirect(route('adm.postventa'));
+
+        $this->get(route('post-venta'))->assertOk()
+            ->assertSeeInOrder(['Devoluciones', 'Pedí la baja de tu compra.', 'Pedir baja', 'Registrá tu producto', 'Tu opinión', 'Clientes'])
+            ->assertSee(route('post-venta.arrepentimiento'), false)
+            ->assertDontSee('Arrepentimiento de compra');
+
+        // En las subpáginas también se respeta el orden (sin la tarjeta de la página actual)
+        $this->get(route('post-venta.registro'))->assertOk()
+            ->assertSeeInOrder(['Devoluciones', 'Tu opinión', 'Clientes']);
+    }
+
+    public function test_equipos_recomendados_de_una_aplicacion_son_productos_de_distintas_familias(): void
+    {
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('x'), 'active' => true]);
+        $aspiradora = \App\Models\Producto::firstWhere('nombre', 'Aspiradora Profesional Super Vac 341-16');
+        $lavadora = \App\Models\Producto::firstWhere('nombre', 'Lavadora de pisos Super Kliner');
+        $hoteleria = \App\Models\Sectore::firstWhere('nombre', 'Hotelería');
+
+        // Sin productos asignados lleva a todos los productos
+        $this->get(route('aplicaciones'))->assertSee('href="' . route('productos') . '"', false);
+
+        $this->actingAs($admin)->get(route('adm.sectore-editor', $hoteleria->id))->assertOk()
+            ->assertSee('Equipos recomendados')->assertSee('name="productos[]"', false)->assertSee('Lavadora de pisos Super Kliner');
+
+        $this->actingAs($admin)->post(route('adm.sectore-update', $hoteleria->id), [
+            'orden' => $hoteleria->orden, 'nombre' => 'Hotelería', 'descripcion' => $hoteleria->descripcion, 'destacado' => 1,
+            'productos' => [$aspiradora->id, $lavadora->id],
+        ])->assertRedirect(route('adm.sectore'));
+
+        $this->assertEqualsCanonicalizing([$aspiradora->id, $lavadora->id], $hoteleria->productos()->pluck('productos.id')->all());
+
+        // La card (en Aplicaciones y en el Home) lleva al listado filtrado por la aplicación
+        $url = route('productos', ['aplicacion' => $hoteleria->id]);
+        $this->get(route('aplicaciones'))->assertSee('href="' . $url . '"', false);
+        $this->get(route('home'))->assertSee('href="' . $url . '"', false);
+
+        $this->get($url)->assertOk()
+            ->assertSee('Equipos recomendados')->assertSee('Hotelería')
+            ->assertSee('Aspiradora Profesional Super Vac 341-16')
+            ->assertSee('Lavadora de pisos Super Kliner')
+            ->assertDontSee('Aspiradora Profesional Super Vac 321-16');
+
+        // Sacarle todos los productos vuelve al link general
+        $this->actingAs($admin)->post(route('adm.sectore-update', $hoteleria->id), [
+            'orden' => $hoteleria->orden, 'nombre' => 'Hotelería', 'descripcion' => $hoteleria->descripcion, 'destacado' => 1,
+        ])->assertRedirect(route('adm.sectore'));
+        $this->assertSame(0, $hoteleria->productos()->count());
+    }
+
+    public function test_el_footer_dice_nuestra_red(): void
+    {
+        $this->get(route('home'))->assertOk()->assertSee('Nuestra red')->assertDontSee('Donde comprar');
     }
 }

@@ -1,12 +1,13 @@
 @extends('layouts.master')
 
-@section('title', 'Dashboard')
+@section('title', 'Área clientes · Líneas de productos')
 
 @section('content')
 
    {{-- cabezal --}}
     <div>
-        <h3 class="text-[20px] font-bold text-gray-500">Área clientes · Productos</h3>
+        <h3 class="text-[20px] font-bold text-gray-500">Área clientes · Líneas de productos</h3>
+        <p class="text-sm text-gray-500 mt-1">Se muestran en "Documentación de uso y posventa" en este orden. Arrastrá las filas para reordenarlas.</p>
         <hr class="mx-6">
     </div>
 
@@ -23,6 +24,8 @@
             <table class="min-w-full border border-gray-200 bg-white">
                 <thead class="bg-gray-100">
                     <tr class="text-gray-700 text-sm uppercase">
+                        <th class="px-4 py-3 text-left">Orden</th>
+                        <th class="px-4 py-3 text-center">Foto</th>
                         <th class="px-4 py-3 text-left">Nombre</th>
                         <th class="px-4 py-3 text-center">Videos</th>
                         <th class="px-4 py-3 text-center">Documentos</th>
@@ -33,9 +36,16 @@
 
                 <tbody id="producto-cliente-tabla" class="text-gray-600">
                     @foreach($items as $item)
-                        <tr class="border-t hover:bg-gray-50" data-id="{{ $item->id }}">
+                        <tr class="border-t hover:bg-gray-50 cursor-move" data-id="{{ $item->id }}">
+                            <td class="px-4 py-3 text-left">{{ $item->orden }}</td>
+                            <td class="px-4 py-3 text-center">
+                                @if ($item->foto)
+                                    <img src="{{ $item->foto }}" alt="" class="w-[60px] h-[60px] object-contain mx-auto rounded border bg-gray-50">
+                                @endif
+                            </td>
                             <td class="px-4 py-3 text-left">
                                 {{ $item->nombre }}
+                                @if ($item->modelos)<span class="block text-xs text-gray-400">Modelos: {{ $item->modelos }}</span>@endif
                             </td>
                             <td class="px-4 py-3 text-center">{{ count($item->videosCargados()) }}</td>
                             <td class="px-4 py-3 text-center">{{ count($item->documentosCargados()) }}</td>
@@ -49,7 +59,7 @@
                                 <a href="{{ route('adm.producto-cliente-editor', $item->id) }}" class="text-blue-600 hover:underline font-bold">Editar</a>
                                 <span>|</span>
                                 <a href="{{ route('adm.producto-cliente-destroy', $item->id) }}" class="text-red-600 hover:underline font-bold"
-                                   onclick="return confirm('¿Eliminar este producto? Los clientes dejan de verlo.')">Borrar</a>
+                                   onclick="return confirm('¿Eliminar esta línea? Los clientes dejan de verla.')">Borrar</a>
                             </td>
                         </tr>
                     @endforeach
@@ -57,5 +67,11 @@
             </table>
         </div>
     </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        activarOrdenDragDrop('#producto-cliente-tabla', '{{ route('adm.producto-cliente-reordenar') }}');
+    });
+</script>
 
 @endsection

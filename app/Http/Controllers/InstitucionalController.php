@@ -25,20 +25,11 @@ use Throwable;
  */
 class InstitucionalController extends Controller
 {
-    /** Opciones del Buzón de sugerencias (Figma: Post Venta B) */
-    public const SUGERENCIAS = [
-        'donde' => ['Sitio web de Dixter', 'Local de Dixter', 'Distribuidor', 'Mercado Libre', 'Otro'],
-        'calificacion' => ['Excelente', 'Muy bueno', 'Bueno', 'Regular', 'Malo'],
-        'motivo' => ['Calidad de los equipos', 'Precio', 'Recomendación', 'Servicio técnico y repuestos', 'Trayectoria de la marca', 'Otro'],
-        'medio' => ['Google / internet', 'Redes sociales', 'Recomendación', 'Distribuidor', 'Exposición o feria', 'Otro'],
-        'recomendaria' => ['Sí', 'No', 'Tal vez'],
-    ];
-
     public function aplicaciones()
     {
         return view('content.web.aplicaciones', [
             'home' => Home::first(),
-            'sectores' => Sectore::where('active', true)->orderBy('orden')->get(),
+            'sectores' => Sectore::where('active', true)->withCount(['productos as productos_activos_count' => fn ($q) => $q->where('active', true)])->orderBy('orden')->get(),
         ]);
     }
 
@@ -105,7 +96,7 @@ class InstitucionalController extends Controller
             'celular' => 'nullable|string|max:50',
             'nombre' => 'required|string|max:100',
             'apellido' => 'required|string|max:100',
-            'empresa' => 'required|string|max:255',
+            'empresa' => 'nullable|string|max:255',
             'rubro' => 'required|string|max:255',
         ], $this->mensajes());
 
@@ -115,44 +106,37 @@ class InstitucionalController extends Controller
             'Nombre' => $datos['nombre'] . ' ' . $datos['apellido'],
             'E-mail' => $datos['email'],
             'Celular' => $datos['celular'] ?? '',
-            'Empresa' => $datos['empresa'],
+            'Empresa' => $datos['empresa'] ?? '',
             'Rubro' => $datos['rubro'],
         ], $datos['email'], 'post-venta.registro', 'Registramos tu producto. Te vamos a escribir para activar la garantía.');
     }
 
     public function sugerencias()
     {
-        return view('content.web.post-venta-sugerencias', [
-            'opciones' => self::SUGERENCIAS,
-            'equipos' => Producto::activos()->orderBy('nombre')->pluck('nombre'),
-        ]);
+        return view('content.web.post-venta-sugerencias');
     }
 
+    /** Figma: Post Venta B. Responder el mail le contesta a quien dejó la sugerencia */
     public function enviarSugerencias(Request $request)
     {
-        $o = self::SUGERENCIAS;
         $datos = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido' => 'required|string|max:100',
-            'equipo' => 'nullable|string|max:255',
-            'donde' => 'required|in:' . implode(',', $o['donde']),
-            'calificacion' => 'required|in:' . implode(',', $o['calificacion']),
-            'motivo' => 'required|in:' . implode(',', $o['motivo']),
-            'medio' => 'required|in:' . implode(',', $o['medio']),
-            'recomendaria' => 'nullable|in:' . implode(',', $o['recomendaria']),
-            'comentario' => 'nullable|string|max:3000',
+            'email' => 'required|email|max:255',
+            'empresa' => 'nullable|string|max:255',
+            'celular' => 'nullable|string|max:50',
+            'equipo' => 'required|string|max:255',
+            'comentario' => 'required|string|max:3000',
         ], $this->mensajes());
 
         return $this->enviar('Buzón de sugerencias', [
             'Nombre' => $datos['nombre'] . ' ' . $datos['apellido'],
-            'Equipo adquirido' => $datos['equipo'] ?? '',
-            'Dónde compró' => $datos['donde'],
-            'Calificación del asesoramiento' => $datos['calificacion'],
-            'Motivo de compra' => $datos['motivo'],
-            'Cómo conoció la marca' => $datos['medio'],
-            '¿Recomendaría los productos?' => $datos['recomendaria'] ?? '',
-            'Comentarios' => $datos['comentario'] ?? '',
-        ], null, 'post-venta.sugerencias', '¡Gracias! Recibimos tus sugerencias.');
+            'E-mail' => $datos['email'],
+            'Empresa' => $datos['empresa'] ?? '',
+            'Celular' => $datos['celular'] ?? '',
+            'Equipo adquirido' => $datos['equipo'],
+            'Comentarios' => $datos['comentario'],
+        ], $datos['email'], 'post-venta.sugerencias', '¡Gracias! Recibimos tus sugerencias.');
     }
 
     public function arrepentimiento()

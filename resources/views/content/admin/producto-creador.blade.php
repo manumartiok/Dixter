@@ -39,16 +39,8 @@
                     </div>
                 @endif
 
-                <div class="mb-4">
-                    <label class="block text-gray-700 font-medium mb-2">Categoría</label>
-                    <select name="categoria_id" class="w-full border border-gray-300 rounded px-4 py-2">
-                        <option value="">-- Sin categoría --</option>
-                        @foreach(\App\Models\Categoria::opcionesParaSelect() as $id => $nombre)
-                            <option value="{{ $id }}" @selected(old('categoria_id') == $id)>{{ $nombre }}</option>
-                        @endforeach
-                    </select>
-                    <p class="text-sm text-gray-500 mt-1">Después de crear el producto se completan los precios, el IVA, la descripción y las pestañas.</p>
-                </div>
+                @include('content.admin.partials.producto-categorias')
+                <p class="text-sm text-gray-500 mb-4">Después de crear el producto se completan los precios, el IVA, la descripción y las pestañas.</p>
 
                 <div class="mb-4">
                     <label class="block text-gray-700 font-medium mb-2">

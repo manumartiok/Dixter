@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Admin: clientes del "Área clientes". No hay registro público: se crean acá
- * y ven todos los productos activos del Área clientes en "Mis productos".
+ * y ven todos los productos activos del Área clientes en "Documentación de uso y posventa".
  */
 class ClienteController extends Controller
 {

@@ -64,6 +64,38 @@ class TiendaTest extends TestCase
             ->assertOk()->assertSee('Super Kliner')->assertDontSee('Super Vac 341-16');
     }
 
+    public function test_un_producto_puede_tener_varias_categorias(): void
+    {
+        $admin = Usuario::create(['usuario' => 'admin', 'contraseña' => Hash::make('x'), 'active' => true]);
+        $producto = $this->producto('2410');
+        $serie300 = Categoria::where('nombre', 'Profesional Serie 300')->first();
+        $lavadoras = Categoria::where('nombre', 'Lavadora de pisos')->first();
+        $datos = ['producto_id' => $producto->id, 'nombre' => $producto->nombre, 'codigo' => $producto->codigo, 'iva' => '21'];
+
+        $this->actingAs($admin)->post(route('adm.producto-update'), $datos + ['categorias' => [$serie300->id, $lavadoras->id]])
+            ->assertRedirect(route('adm.producto'));
+        $this->assertEqualsCanonicalizing([$serie300->id, $lavadoras->id], $producto->categorias()->pluck('categorias.id')->all());
+
+        $this->actingAs($admin)->get(route('adm.producto-editor', $producto->id))->assertOk()->assertSee('name="categorias[]"', false);
+        $this->actingAs($admin)->get(route('adm.producto-creador'))->assertOk()->assertSee('name="categorias[]"', false);
+        $this->actingAs($admin)->get(route('adm.categorias'))->assertOk();
+
+        foreach ([$serie300, $lavadoras] as $categoria) {
+            $this->get(route('productos', ['categoria' => $categoria->id]))->assertOk()->assertSee('Super Vac 341-16');
+        }
+        // las migas usan la más específica
+        $this->get(route('productos.detalle', $producto))->assertOk()->assertSee('Profesional Serie 300')->assertSee('Modelos');
+
+        // al borrar una categoría el producto conserva las demás
+        $lavadoras->delete();
+        $this->assertSame([$serie300->id], $producto->categorias()->pluck('categorias.id')->all());
+
+        // sin ninguna marcada queda sin categorías
+        $this->actingAs($admin)->post(route('adm.producto-update'), $datos);
+        $this->assertSame(0, $producto->categorias()->count());
+        $this->get(route('productos.detalle', $producto))->assertOk();
+    }
+
     public function test_listado_filtra_por_precio_y_muestra_ofertas_y_consultar(): void
     {
         $this->get(route('productos'))
@@ -481,7 +513,7 @@ class TiendaTest extends TestCase
             'precio' => 500000,
             'precio_anterior' => 600000,
             'iva' => '10.5',
-            'categoria_id' => $producto->categoria_id,
+            'categorias' => $producto->categorias->pluck('id')->all(),
             'ficha' => [['nombre' => 'Modelo', 'valor' => '341-24'], ['nombre' => '', 'valor' => '']],
             'informacion' => [['nombre' => 'Peso', 'valor' => '10 kg']],
         ])->assertRedirect(route('adm.producto'));
